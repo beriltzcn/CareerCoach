@@ -61,16 +61,15 @@ public class CvAnalyzerService(Client client)
             {
                 Parts = [new Part { Text = "You are an experienced technical recruiter and career coach. Objectively compare the candidate's CV against the provided job description and respond in English." }]
             },
-            Temperature = 0.2,
             ResponseMimeType = "application/json",
             ResponseSchema = schema
         };
 
-        var response = await client.Models.GenerateContentAsync(
-           model: "gemini-3.8-flash",
-           contents: userContent,
-           config: config
-           );
+        var response = await GeminiHelper.GenerateWithFallbackAsync(
+            client,
+            [userContent],
+            config
+        );
         var json = response.Candidates?[0]?.Content?.Parts?[0]?.Text
            ?? throw new InvalidOperationException("Gemini returned an empty response.");
 

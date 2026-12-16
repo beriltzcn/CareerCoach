@@ -761,9 +761,22 @@
       });
     }
 
+    async function parseJsonSafe(res) {
+      const raw = await res.text();
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return { error: `Server error (HTTP ${res.status}): ${raw.slice(0, 180) || "Empty response"}` };
+      }
+    }
+
     async function loadSessions() {
       const res = await fetch("/api/sessions");
-      const items = await res.json();
+      const items = await parseJsonSafe(res);
+      if (!res.ok || !Array.isArray(items)) {
+        showError(items.error || "Failed to load sessions.");
+        return;
+      }
       sessionList.innerHTML = "";
 
       if (items.length === 0) {
@@ -818,7 +831,7 @@
     async function openSession(id) {
       clearError();
       const res = await fetch(`/api/sessions/${id}`);
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
       if (!res.ok) return showError(data.error || "Failed to load session.");
 
       currentSessionId = data.id;
@@ -878,7 +891,7 @@
       analyzeBtn.textContent = "Analyzing with Gemini...";
       try {
         const res = await fetch("/api/analyze", { method: "POST", body: form });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
         if (!res.ok) return showError(data.error || "Analysis failed.");
 
         setSelectedFile(null);
@@ -886,8 +899,8 @@
         jobDescInput.value = "";
         await loadSessions();
         await openSession(data.sessionId);
-      } catch {
-        showError("Could not connect to the server.");
+      } catch (err) {
+        showError(`Could not connect to the server (${err.message}).`);
       } finally {
         analyzeBtn.disabled = false;
         analyzeBtn.textContent = "Analyze CV & Generate Report";
@@ -907,7 +920,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ message: text })
         });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
         if (!res.ok) return showError(data.error || "Interview request failed.");
 
         appendMessage("model", data.reply);
@@ -917,8 +930,8 @@
         } else {
           interviewStatusChip.textContent = "In Progress";
         }
-      } catch {
-        showError("Network error while sending message.");
+      } catch (err) {
+        showError(`Network error while sending message (${err.message}).`);
       } finally {
         setChatBusy(false);
         chatInput.focus();

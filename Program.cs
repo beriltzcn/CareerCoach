@@ -3,6 +3,7 @@ using CareerCoach.Web.AI;
 using CareerCoach.Web.Data;
 using CareerCoach.Web.Models;
 using Google.GenAI;
+using Google.GenAI.Types;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,22 +29,34 @@ using (var scope = app.Services.CreateScope())
     db.Database.EnsureCreated();
 }
 
-app.MapGet("/api/test-ai", async (Client client) =>
+app.MapGet("/api/test-ai", async (Client client, ILogger<Program> logger) =>
 {
-    var response = await client.Models.GenerateContentAsync(
-        model: "gemini-3.8-flash",
-        contents: "Hello! You are a career coach, introduce yourself in one short sentence."
-    );
+    try
+    {
+        var content = new Content
+        {
+            Role = "user",
+            Parts = [new Part { Text = "Hello! You are a career coach, introduce yourself in one short sentence." }]
+        };
 
-    var text = response.Candidates?[0]?.Content?.Parts?[0]?.Text ?? "No response received.";
-    return Results.Ok(new { message = text });
+        var response = await GeminiHelper.GenerateWithFallbackAsync(client, [content]);
+
+        var text = response.Candidates?[0]?.Content?.Parts?[0]?.Text ?? "No response received.";
+        return Results.Ok(new { message = text });
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Error in /api/test-ai");
+        return Results.Json(new { error = ex.Message }, statusCode: 500);
+    }
 });
 
 app.MapPost("/api/analyze", async (
     IFormFile cvFile,
     [FromForm] string jobDescription,
     CvAnalyzerService analyzer,
-    AppDbContext db) =>
+    AppDbContext db,
+    ILogger<Program> logger) =>
 {
     if (cvFile is null || cvFile.Length == 0)
         return Results.BadRequest(new { error = "Please upload a CV file." });
@@ -55,24 +68,32 @@ app.MapPost("/api/analyze", async (
     if (!allowedTypes.Contains(cvFile.ContentType))
         return Results.BadRequest(new { error = "Only PDF, PNG, JPEG, or WEBP files are supported." });
 
-    using var ms = new MemoryStream();
-    await cvFile.CopyToAsync(ms);
-    var cvBytes = ms.ToArray();
-
-    var result = await analyzer.AnalyzeAsync(cvBytes, cvFile.ContentType, jobDescription);
-
-    var session = new AnalysisSession
+    try
     {
-        CandidateCvFileName = cvFile.FileName,
-        JobDescription = jobDescription,
-        MatchScore = result.MatchScore,
-        AnalysisJson = JsonSerializer.Serialize(result)
-    };
+        using var ms = new MemoryStream();
+        await cvFile.CopyToAsync(ms);
+        var cvBytes = ms.ToArray();
 
-    db.Sessions.Add(session);
-    await db.SaveChangesAsync();
+        var result = await analyzer.AnalyzeAsync(cvBytes, cvFile.ContentType, jobDescription);
 
-    return Results.Ok(new { sessionId = session.Id, analysis = result });
+        var session = new AnalysisSession
+        {
+            CandidateCvFileName = cvFile.FileName,
+            JobDescription = jobDescription,
+            MatchScore = result.MatchScore,
+            AnalysisJson = JsonSerializer.Serialize(result)
+        };
+
+        db.Sessions.Add(session);
+        await db.SaveChangesAsync();
+
+        return Results.Ok(new { sessionId = session.Id, analysis = result });
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Error in /api/analyze");
+        return Results.Json(new { error = ex.Message }, statusCode: 500);
+    }
 }).DisableAntiforgery();
 
 app.MapGet("/api/sessions", async (AppDbContext db) =>
@@ -120,15 +141,24 @@ app.MapGet("/api/sessions/{id:int}", async (int id, AppDbContext db) =>
 app.MapPost("/api/sessions/{id:int}/interview", async (
     int id,
     InterviewRequest request,
-    InterviewAgentService agent) =>
+    InterviewAgentService agent,
+    ILogger<Program> logger) =>
 {
     if (string.IsNullOrWhiteSpace(request.Message))
         return Results.BadRequest(new { error = "Message cannot be empty." });
 
-    var result = await agent.ChatAsync(id, request.Message);
-    return result is null
-        ? Results.NotFound(new { error = "Session not found." })
-        : Results.Ok(result);
+    try
+    {
+        var result = await agent.ChatAsync(id, request.Message);
+        return result is null
+            ? Results.NotFound(new { error = "Session not found." })
+            : Results.Ok(result);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Error in /api/sessions/{SessionId}/interview", id);
+        return Results.Json(new { error = ex.Message }, statusCode: 500);
+    }
 });
 
 app.Run();

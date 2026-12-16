@@ -72,18 +72,17 @@ public class InterviewAgentService(Client client, AppDbContext db)
         var config = new GenerateContentConfig
         {
             SystemInstruction = new Content { Parts = [new Part { Text = systemPrompt }] },
-            Tools = [saveResultTool],
-            Temperature = 0.6
+            Tools = [saveResultTool]
         };
 
         string finalReply = "Unable to generate a response.";
 
         for (int step = 0; step < 3; step++)
         {
-            var response = await client.Models.GenerateContentAsync(
-                model: "gemini-3.8-flash",
-                contents: history,
-                config: config
+            var response = await GeminiHelper.GenerateWithFallbackAsync(
+                client,
+                history,
+                config
             );
 
             var modelContent = response.Candidates?[0]?.Content;
