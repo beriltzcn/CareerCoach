@@ -22,15 +22,15 @@ public class InterviewAgentService(Client client, AppDbContext db)
         var analysis = JsonSerializer.Deserialize<CvAnalysisResult>(session.AnalysisJson);
 
         var systemPrompt = $"""
-            Sen teknik bir işe alım mülakatçısısın. Adayla Türkçe mülakat yapıyorsun.
-            Adayın CV uyum puanı: {session.MatchScore}/100.
-            Eksik becerileri: {string.Join(", ", analysis?.MissingSkills ?? [])}.
-            Odaklanman gereken konular: {string.Join(", ", analysis?.InterviewFocusTopics ?? [])}.
-            İş ilanı özeti: {session.JobDescription}
+            You are a technical hiring interviewer conducting an interview in English.
+            Candidate CV match score: {session.MatchScore}/100.
+            Missing skills: {string.Join(", ", analysis?.MissingSkills ?? [])}.
+            Topics to focus on: {string.Join(", ", analysis?.InterviewFocusTopics ?? [])}.
+            Job description summary: {session.JobDescription}
 
-            Kurallar:
-            - Her turda tek bir net mülakat sorusu sor ve adayın önceki cevabına kısa geri bildirim ver.
-            - Aday "mülakatı bitir" dediğinde veya 4-5 soruluk verimli bir değerlendirme tamamlandığında mutlaka `save_interview_result` fonksiyonunu çağırarak 0-100 arası puanı ve kısa özeti kaydet.
+            Rules:
+            - Ask one clear interview question per turn and give brief feedback on the candidate's previous answer.
+            - When the candidate asks to finish the interview or after 4-5 meaningful questions are completed, call the `save_interview_result` function to store a 0-100 score and a short summary.
             """;
 
         var saveResultTool = new Tool
@@ -40,14 +40,14 @@ public class InterviewAgentService(Client client, AppDbContext db)
                 new FunctionDeclaration
                 {
                     Name = "save_interview_result",
-                    Description = "Mülakat tamamlandığında adayın mülakat puanını ve özet değerlendirmesini veritabanına kaydeder.",
+                    Description = "Saves the candidate's interview score and summary evaluation to the database once the interview finishes.",
                     Parameters = new Schema
                     {
                         Type = GeminiType.Object,
                         Properties = new Dictionary<string, Schema>
                         {
-                            ["score"] = new Schema { Type = GeminiType.Integer, Description = "0 ile 100 arası mülakat puanı" },
-                            ["summary"] = new Schema { Type = GeminiType.String, Description = "Adayın performansı hakkında kısa Türkçe özet" }
+                            ["score"] = new Schema { Type = GeminiType.Integer, Description = "Interview score between 0 and 100" },
+                            ["summary"] = new Schema { Type = GeminiType.String, Description = "Short English summary of the candidate's performance" }
                         },
                         Required = ["score", "summary"]
                     }
@@ -76,7 +76,7 @@ public class InterviewAgentService(Client client, AppDbContext db)
             Temperature = 0.6
         };
 
-        string finalReply = "Yanıt üretilemedi.";
+        string finalReply = "Unable to generate a response.";
 
         for (int step = 0; step < 3; step++)
         {
@@ -133,7 +133,7 @@ public class InterviewAgentService(Client client, AppDbContext db)
     private static string ExecuteTool(FunctionCall call, AnalysisSession session)
     {
         if (call.Name != "save_interview_result" || call.Args is null)
-            return "Bilinmeyen veya parametresiz araç çağrısı.";
+            return "Unknown tool or missing arguments.";
 
         var score = call.Args.TryGetValue("score", out var scoreObj)
             ? (scoreObj is JsonElement scoreEl ? scoreEl.GetInt32() : Convert.ToInt32(scoreObj))
@@ -146,6 +146,6 @@ public class InterviewAgentService(Client client, AppDbContext db)
         session.InterviewScore = Math.Clamp(score, 0, 100);
         session.InterviewSummary = summary;
 
-        return $"Mülakat sonucu başarıyla kaydedildi. Puan: {session.InterviewScore}";
+        return $"Interview result saved successfully. Score: {session.InterviewScore}";
     }
 }

@@ -1,68 +1,68 @@
-# CareerCoach — AI Kariyer Koçu & Mülakat Simülatörü
+# CareerCoach — AI Career Coach & Interview Simulator
 
-**ASP.NET Core Minimal API**, **Entity Framework Core (SQLite)** ve resmi **Google Gemini (`Google.GenAI`) .NET SDK** kullanılarak geliştirilmiş; çok ajanlı (multi-agent) ve multimodal yapay zekâ destekli kariyer analizi ve canlı mülakat simülatörü.
+A multi-agent, multimodal AI career coaching and mock interview web application built with **ASP.NET Core Minimal API**, **Entity Framework Core (SQLite)**, and the official **Google Gemini (`Google.GenAI`) .NET SDK**.
 
-## Özellikler
+## Features
 
-- **Multimodal CV Analizi (`CvAnalyzerService`):** PDF, PNG, JPEG veya WEBP formatındaki CV dosyalarını ham byte (`InlineData` / `Blob`) olarak doğrudan Gemini'a gönderir ve hedef iş ilanıyla kıyaslar.
-- **Structured Output (`ResponseSchema`):** Analiz sonucunu kesin JSON şemasıyla (`MatchScore`, `Summary`, `Strengths`, `MissingSkills`, `InterviewFocusTopics`) üretir.
-- **Çok Ajanlı Akış (Multi-Agent Pipeline):** 1. Ajan'ın ürettiği analiz raporu ve eksik beceriler, 2. Ajan'a (`InterviewAgentService`) bağlam olarak aktarılır.
-- **Function / Tool Calling (`save_interview_result`):** Mülakat tamamlandığında Gemini tanımlı C# aracını çağırarak adayın 0–100 arası mülakat puanını ve özet değerlendirmesini SQLite veritabanına kalıcı olarak kaydeder.
-- **Oturum ve Sohbet Geçmişi (EF Core + SQLite):** Tüm analiz oturumları ve çok turlu mülakat mesajları `careercoach.db` içinde saklanır.
-- **Sade Web Arayüzü (`wwwroot/index.html`):** CV yükleme, geçmiş oturumları görüntüleme, analiz raporu ve canlı mülakat sohbet ekranı.
+- **Multimodal CV Analysis (`CvAnalyzerService`):** Sends PDF, PNG, JPEG, or WEBP resumes directly as inline binary blobs (`InlineData`) to Gemini and compares them against a target job description.
+- **Structured Output (`ResponseSchema`):** Enforces a deterministic JSON schema returning `MatchScore`, `Summary`, `Strengths`, `MissingSkills`, and `InterviewFocusTopics`.
+- **Multi-Agent Pipeline:** Passes the analysis report and identified skill gaps from Agent 1 into Agent 2 (`InterviewAgentService`) as contextual system instructions.
+- **Function / Tool Calling (`save_interview_result`):** Allows the interviewer agent to invoke a C# tool when the interview concludes, persisting a 0–100 interview score and performance summary in SQLite.
+- **Persistent Sessions & Chat History (EF Core + SQLite):** Stores analysis sessions and multi-turn interview messages in `careercoach.db`.
+- **Lightweight Web UI (`wwwroot/index.html`):** Single-page interface for uploading resumes, reviewing past sessions, viewing structured match reports, and running live mock interviews.
 
-## Kullanılan Teknolojiler
+## Tech Stack
 
 - **.NET 11** (ASP.NET Core Minimal API + Static Files)
 - **Google.GenAI** (`2.5.0`) — `gemini-3.8-flash`
 - **Entity Framework Core + SQLite** (`Microsoft.EntityFrameworkCore.Sqlite`)
 - **Vanilla HTML / CSS / JavaScript** (`fetch` API)
 
-## Proje Yapısı
+## Project Structure
 
 ```text
 CareerCoach.Web/
 ├── AI/
-│   ├── CvAnalyzerService.cs        # 1. Ajan: Multimodal CV + ilan analizi (ResponseSchema)
-│   └── InterviewAgentService.cs    # 2. Ajan: Bağlamsal mülakatçı ve Tool Calling döngüsü
+│   ├── CvAnalyzerService.cs        # Agent 1: Multimodal CV & job analysis (ResponseSchema)
+│   └── InterviewAgentService.cs    # Agent 2: Contextual interviewer & Tool Calling loop
 ├── Data/
 │   └── AppDbContext.cs             # EF Core SQLite DbContext
 ├── Models/
-│   ├── AnalysisSession.cs          # Analiz oturumu veritabanı modeli
-│   ├── CvAnalysisResult.cs         # Yapılandırılmış analiz JSON DTO'su
-│   ├── InterviewDtos.cs            # Mülakat istek/yanıt DTO'ları
-│   └── InterviewMessage.cs         # Sohbet mesajı veritabanı modeli
+│   ├── AnalysisSession.cs          # Analysis session database entity
+│   ├── CvAnalysisResult.cs         # Structured analysis JSON DTO
+│   ├── InterviewDtos.cs            # Interview request/response DTOs
+│   └── InterviewMessage.cs         # Chat message database entity
 ├── wwwroot/
-│   └── index.html                  # Tek sayfa web arayüzü
-└── Program.cs                      # DI kayıtları, veritabanı başlatma ve Minimal API uçları
+│   └── index.html                  # Single-page web UI
+└── Program.cs                      # DI setup, DB initialization, and Minimal API endpoints
 ```
 
-## Kurulum ve Çalıştırma
+## Getting Started
 
-1. Depoyu klonlayın ve proje klasörüne geçin:
+1. Clone the repository and navigate into the project directory:
    ```bash
    git clone https://github.com/beriltzcn/CareerCoach.git
    cd CareerCoach
    ```
 
-2. Gemini API anahtarınızı **User Secrets** ile tanımlayın:
+2. Configure your Gemini API key using **User Secrets**:
    ```bash
-   dotnet user-secrets set "Gemini:ApiKey" "GEMINI_API_ANAHTARINIZ"
+   dotnet user-secrets set "Gemini:ApiKey" "YOUR_GEMINI_API_KEY"
    ```
 
-3. Uygulamayı başlatın:
+3. Run the application:
    ```bash
    dotnet run
    ```
 
-4. Terminalde görünen `http://localhost:XXXX` adresini tarayıcıda açın. *(İlk çalıştırmada `careercoach.db` otomatik oluşturulur.)*
+4. Open the `http://localhost:XXXX` URL printed in the terminal. *(SQLite creates `careercoach.db` automatically on first run.)*
 
-## API Uçları
+## API Endpoints
 
-| Metot | Yol | Açıklama |
+| Method | Route | Description |
 | --- | --- | --- |
-| `GET` | `/api/test-ai` | Gemini API bağlantı testi |
-| `POST` | `/api/analyze` | `multipart/form-data` ile CV dosyası + iş ilanı analizi |
-| `GET` | `/api/sessions` | Geçmiş analiz oturumlarını listeler |
-| `GET` | `/api/sessions/{id}` | Tek oturumun analiz raporunu ve mesaj geçmişini döner |
-| `POST` | `/api/sessions/{id}/interview` | Mülakat simülatörüne mesaj gönderir ve gerekirse Tool Calling çalıştırır |
+| `GET` | `/api/test-ai` | Quick Gemini API connectivity check |
+| `POST` | `/api/analyze` | Analyzes uploaded CV (`multipart/form-data`) against a job description |
+| `GET` | `/api/sessions` | Lists saved analysis sessions |
+| `GET` | `/api/sessions/{id}` | Returns full analysis report and message history for a session |
+| `POST` | `/api/sessions/{id}/interview` | Sends an interview turn and executes Tool Calling when completed |

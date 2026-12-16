@@ -23,8 +23,8 @@ public class CvAnalyzerService(Client client)
             Type = GeminiType.Object,
             Properties = new Dictionary<string, Schema>
             {
-                ["matchScore"] = new Schema { Type = GeminiType.Integer, Description = "0 ile 100 arası uyum puanı" },
-                ["summary"] = new Schema { Type = GeminiType.String, Description = "Kısa genel değerlendirme" },
+                ["matchScore"] = new Schema { Type = GeminiType.Integer, Description = "Match score between 0 and 100" },
+                ["summary"] = new Schema { Type = GeminiType.String, Description = "Short overall evaluation" },
                 ["strengths"] = new Schema
                 {
                     Type = GeminiType.Array,
@@ -51,7 +51,7 @@ public class CvAnalyzerService(Client client)
             Parts =
             [
                  new Part { InlineData = new Blob { Data = cvBytes, MimeType = cvMimeType } },
-                 new Part { Text = $"Hedef İş İlanı:\n{jobDescription}\n\nEkteki CV'yi bu ilana göre analiz et." }
+                 new Part { Text = $"Target Job Description:\n{jobDescription}\n\nAnalyze the attached CV against this job description." }
             ]
         };
 
@@ -59,7 +59,7 @@ public class CvAnalyzerService(Client client)
         {
             SystemInstruction = new Content
             {
-                Parts = [new Part { Text = "Sen deneyimli bir teknik işe alım uzmanı ve kariyer koçusun. Adayın CV'sini verilen iş ilanıyla objektif kıyasla ve Türkçe yanıt üret." }]
+                Parts = [new Part { Text = "You are an experienced technical recruiter and career coach. Objectively compare the candidate's CV against the provided job description and respond in English." }]
             },
             Temperature = 0.2,
             ResponseMimeType = "application/json",
@@ -72,9 +72,9 @@ public class CvAnalyzerService(Client client)
            config: config
            );
         var json = response.Candidates?[0]?.Content?.Parts?[0]?.Text
-           ?? throw new InvalidOperationException("Gemini boş yanıt döndürdü.");
+           ?? throw new InvalidOperationException("Gemini returned an empty response.");
 
         return JsonSerializer.Deserialize<CvAnalysisResult>(json, JsonOptions)
-            ?? throw new InvalidOperationException("Analiz JSON'ı çözümlenemedi.");
+            ?? throw new InvalidOperationException("Failed to deserialize analysis JSON.");
     }
 }

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Kariyer Koçu & Mülakat Simülatörü</title>
+  <title>AI Career Coach &amp; Interview Simulator</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, sans-serif; }
     body { margin: 0; background: #f4f6f8; color: #1e293b; }
@@ -31,47 +31,47 @@
   <div class="layout">
     <div>
       <div class="card">
-        <h3>1. CV ve İlan Analizi</h3>
-        <label for="cvFile">CV Dosyası (PDF / Görsel)</label>
+        <h3>1. CV &amp; Job Analysis</h3>
+        <label for="cvFile">CV File (PDF / Image)</label>
         <input id="cvFile" type="file" accept=".pdf,image/png,image/jpeg,image/webp" />
-        <label for="jobDesc">Hedef İş İlanı</label>
-        <textarea id="jobDesc" rows="6" placeholder="İş ilanı metnini buraya yapıştırın..."></textarea>
-        <button id="analyzeBtn">Analiz Et</button>
+        <label for="jobDesc">Target Job Description</label>
+        <textarea id="jobDesc" rows="6" placeholder="Paste the job description here..."></textarea>
+        <button id="analyzeBtn">Analyze</button>
       </div>
       <div class="card">
-        <h3>Geçmiş Oturumlar</h3>
-        <div id="sessionsList">Yükleniyor...</div>
+        <h3>Past Sessions</h3>
+        <div id="sessionsList">Loading...</div>
       </div>
     </div>
 
     <div>
       <div class="card" id="analysisCard">
-        <h3>2. Analiz Raporu</h3>
-        <p id="analysisPlaceholder">Sol taraftan bir CV ve ilan analiz edin ya da geçmiş oturum seçin.</p>
+        <h3>2. Analysis Report</h3>
+        <p id="analysisPlaceholder">Analyze a CV and job description on the left, or select a past session.</p>
         <div id="analysisBody" hidden>
-          <p>Uyum Puanı: <span class="badge" id="matchScore"></span></p>
+          <p>Match Score: <span class="badge" id="matchScore"></span></p>
           <p id="summaryText"></p>
-          <strong>Güçlü Yönler:</strong><ul id="strengthsList"></ul>
-          <strong>Eksik Beceriler:</strong><ul id="missingList"></ul>
-          <strong>Mülakat Odak Konuları:</strong><ul id="topicsList"></ul>
+          <strong>Strengths:</strong><ul id="strengthsList"></ul>
+          <strong>Missing Skills:</strong><ul id="missingList"></ul>
+          <strong>Interview Focus Topics:</strong><ul id="topicsList"></ul>
           <div id="interviewResultBox" hidden>
             <hr />
-            <p>Mülakat Puanı: <span class="badge" id="interviewScore"></span></p>
+            <p>Interview Score: <span class="badge" id="interviewScore"></span></p>
             <p id="interviewSummary"></p>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <h3>3. Canlı Mülakat Simülatörü</h3>
+        <h3>3. Live Interview Simulator</h3>
         <div class="chat-box" id="chatBox"></div>
         <div class="row">
-          <input id="chatInput" type="text" placeholder="Cevabınızı yazın..." disabled />
-          <button id="sendBtn" disabled>Gönder</button>
+          <input id="chatInput" type="text" placeholder="Type your answer..." disabled />
+          <button id="sendBtn" disabled>Send</button>
         </div>
         <div class="row" style="margin-top: 8px;">
-          <button id="startBtn" class="secondary" disabled>Mülakatı Başlat</button>
-          <button id="finishBtn" class="secondary" disabled>Mülakatı Bitir ve Puanla</button>
+          <button id="startBtn" class="secondary" disabled>Start Interview</button>
+          <button id="finishBtn" class="secondary" disabled>Finish &amp; Score</button>
         </div>
       </div>
     </div>
@@ -137,14 +137,14 @@
       const items = await res.json();
       sessionsList.innerHTML = "";
       if (items.length === 0) {
-        sessionsList.textContent = "Henüz kayıt yok.";
+        sessionsList.textContent = "No sessions yet.";
         return;
       }
       items.forEach(s => {
         const div = document.createElement("div");
         div.className = "session-item";
-        const scoreInfo = s.interviewScore != null ? ` | Mülakat: ${s.interviewScore}` : "";
-        div.textContent = `#${s.id} - ${s.candidateCvFileName} (Uyum: ${s.matchScore}${scoreInfo})`;
+        const scoreInfo = s.interviewScore != null ? ` | Interview: ${s.interviewScore}` : "";
+        div.textContent = `#${s.id} - ${s.candidateCvFileName} (Match: ${s.matchScore}${scoreInfo})`;
         div.onclick = () => openSession(s.id);
         sessionsList.appendChild(div);
       });
@@ -163,18 +163,18 @@
     analyzeBtn.onclick = async () => {
       const file = document.getElementById("cvFile").files[0];
       const jobDesc = document.getElementById("jobDesc").value.trim();
-      if (!file || !jobDesc) return alert("CV dosyası ve iş ilanı gerekli.");
+      if (!file || !jobDesc) return alert("Both a CV file and job description are required.");
 
       const form = new FormData();
       form.append("cvFile", file);
       form.append("jobDescription", jobDesc);
 
       analyzeBtn.disabled = true;
-      analyzeBtn.textContent = "Analiz ediliyor...";
+      analyzeBtn.textContent = "Analyzing...";
       try {
         const res = await fetch("/api/analyze", { method: "POST", body: form });
         const data = await res.json();
-        if (!res.ok) return alert(data.error || "Analiz hatası.");
+        if (!res.ok) return alert(data.error || "Analysis failed.");
 
         currentSessionId = data.sessionId;
         renderAnalysis(data.analysis, null, null);
@@ -183,7 +183,7 @@
         await loadSessions();
       } finally {
         analyzeBtn.disabled = false;
-        analyzeBtn.textContent = "Analiz Et";
+        analyzeBtn.textContent = "Analyze";
       }
     };
 
@@ -199,7 +199,7 @@
           body: JSON.stringify({ message: text })
         });
         const data = await res.json();
-        if (!res.ok) return alert(data.error || "Mülakat hatası.");
+        if (!res.ok) return alert(data.error || "Interview request failed.");
 
         appendMessage("model", data.reply);
         if (data.interviewScore !== null && data.interviewScore !== undefined) {
@@ -215,8 +215,8 @@
 
     sendBtn.onclick = () => sendInterviewMessage(chatInput.value);
     chatInput.onkeydown = e => { if (e.key === "Enter") sendInterviewMessage(chatInput.value); };
-    startBtn.onclick = () => sendInterviewMessage("Merhaba, mülakata hazırım. İlk soruyu sorabilirsin.");
-    finishBtn.onclick = () => sendInterviewMessage("Mülakatı bitir ve değerlendirmemi kaydet.");
+    startBtn.onclick = () => sendInterviewMessage("Hello, I'm ready for the interview. Please ask the first question.");
+    finishBtn.onclick = () => sendInterviewMessage("Please finish the interview and save my evaluation.");
 
     loadSessions();
   </script>
