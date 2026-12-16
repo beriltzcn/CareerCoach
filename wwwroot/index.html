@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Kariyer Koçu & Mülakat Simülatörü</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #f4f6f8; color: #1e293b; }
+    .layout { display: grid; grid-template-columns: 360px 1fr; gap: 16px; max-width: 1200px; margin: 20px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px; }
+    label { display: block; font-weight: 600; margin: 10px 0 6px; font-size: 14px; }
+    input, textarea, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; }
+    button { background: #2563eb; color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button.secondary { background: #0f766e; }
+    .session-item { padding: 8px; border: 1px solid #e2e8f0; border-radius: 6px; margin-top: 8px; cursor: pointer; font-size: 13px; }
+    .session-item:hover { background: #f1f5f9; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 99px; background: #dbeafe; color: #1d4ed8; font-weight: 700; font-size: 13px; }
+    .chat-box { height: 320px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc; margin-bottom: 10px; }
+    .msg { padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; max-width: 85%; white-space: pre-wrap; font-size: 14px; }
+    .msg.user { background: #2563eb; color: #fff; margin-left: auto; }
+    .msg.model { background: #e2e8f0; color: #0f172a; }
+    .row { display: flex; gap: 8px; }
+    .row input { flex: 1; }
+    .row button { width: auto; margin-top: 0; }
+    @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div>
+      <div class="card">
+        <h3>1. CV ve İlan Analizi</h3>
+        <label for="cvFile">CV Dosyası (PDF / Görsel)</label>
+        <input id="cvFile" type="file" accept=".pdf,image/png,image/jpeg,image/webp" />
+        <label for="jobDesc">Hedef İş İlanı</label>
+        <textarea id="jobDesc" rows="6" placeholder="İş ilanı metnini buraya yapıştırın..."></textarea>
+        <button id="analyzeBtn">Analiz Et</button>
+      </div>
+      <div class="card">
+        <h3>Geçmiş Oturumlar</h3>
+        <div id="sessionsList">Yükleniyor...</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" id="analysisCard">
+        <h3>2. Analiz Raporu</h3>
+        <p id="analysisPlaceholder">Sol taraftan bir CV ve ilan analiz edin ya da geçmiş oturum seçin.</p>
+        <div id="analysisBody" hidden>
+          <p>Uyum Puanı: <span class="badge" id="matchScore"></span></p>
+          <p id="summaryText"></p>
+          <strong>Güçlü Yönler:</strong><ul id="strengthsList"></ul>
+          <strong>Eksik Beceriler:</strong><ul id="missingList"></ul>
+          <strong>Mülakat Odak Konuları:</strong><ul id="topicsList"></ul>
+          <div id="interviewResultBox" hidden>
+            <hr />
+            <p>Mülakat Puanı: <span class="badge" id="interviewScore"></span></p>
+            <p id="interviewSummary"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>3. Canlı Mülakat Simülatörü</h3>
+        <div class="chat-box" id="chatBox"></div>
+        <div class="row">
+          <input id="chatInput" type="text" placeholder="Cevabınızı yazın..." disabled />
+          <button id="sendBtn" disabled>Gönder</button>
+        </div>
+        <div class="row" style="margin-top: 8px;">
+          <button id="startBtn" class="secondary" disabled>Mülakatı Başlat</button>
+          <button id="finishBtn" class="secondary" disabled>Mülakatı Bitir ve Puanla</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentSessionId = null;
+
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const sessionsList = document.getElementById("sessionsList");
+    const chatBox = document.getElementById("chatBox");
+    const chatInput = document.getElementById("chatInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const startBtn = document.getElementById("startBtn");
+    const finishBtn = document.getElementById("finishBtn");
+
+    function fillList(ulId, items) {
+      const ul = document.getElementById(ulId);
+      ul.innerHTML = "";
+      (items || []).forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        ul.appendChild(li);
+      });
+    }
+
+    function renderAnalysis(analysis, interviewScore, interviewSummary) {
+      document.getElementById("analysisPlaceholder").hidden = true;
+      document.getElementById("analysisBody").hidden = false;
+      document.getElementById("matchScore").textContent = `${analysis.matchScore}/100`;
+      document.getElementById("summaryText").textContent = analysis.summary;
+      fillList("strengthsList", analysis.strengths);
+      fillList("missingList", analysis.missingSkills);
+      fillList("topicsList", analysis.interviewFocusTopics);
+
+      const resBox = document.getElementById("interviewResultBox");
+      if (interviewScore !== null && interviewScore !== undefined) {
+        resBox.hidden = false;
+        document.getElementById("interviewScore").textContent = `${interviewScore}/100`;
+        document.getElementById("interviewSummary").textContent = interviewSummary || "";
+      } else {
+        resBox.hidden = true;
+      }
+    }
+
+    function appendMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function setChatEnabled(enabled) {
+      chatInput.disabled = !enabled;
+      sendBtn.disabled = !enabled;
+      startBtn.disabled = !enabled;
+      finishBtn.disabled = !enabled;
+    }
+
+    async function loadSessions() {
+      const res = await fetch("/api/sessions");
+      const items = await res.json();
+      sessionsList.innerHTML = "";
+      if (items.length === 0) {
+        sessionsList.textContent = "Henüz kayıt yok.";
+        return;
+      }
+      items.forEach(s => {
+        const div = document.createElement("div");
+        div.className = "session-item";
+        const scoreInfo = s.interviewScore != null ? ` | Mülakat: ${s.interviewScore}` : "";
+        div.textContent = `#${s.id} - ${s.candidateCvFileName} (Uyum: ${s.matchScore}${scoreInfo})`;
+        div.onclick = () => openSession(s.id);
+        sessionsList.appendChild(div);
+      });
+    }
+
+    async function openSession(id) {
+      const res = await fetch(`/api/sessions/${id}`);
+      const data = await res.json();
+      currentSessionId = data.id;
+      renderAnalysis(data.analysis, data.interviewScore, data.interviewSummary);
+      chatBox.innerHTML = "";
+      (data.messages || []).forEach(m => appendMessage(m.role, m.content));
+      setChatEnabled(true);
+    }
+
+    analyzeBtn.onclick = async () => {
+      const file = document.getElementById("cvFile").files[0];
+      const jobDesc = document.getElementById("jobDesc").value.trim();
+      if (!file || !jobDesc) return alert("CV dosyası ve iş ilanı gerekli.");
+
+      const form = new FormData();
+      form.append("cvFile", file);
+      form.append("jobDescription", jobDesc);
+
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Analiz ediliyor...";
+      try {
+        const res = await fetch("/api/analyze", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error || "Analiz hatası.");
+
+        currentSessionId = data.sessionId;
+        renderAnalysis(data.analysis, null, null);
+        chatBox.innerHTML = "";
+        setChatEnabled(true);
+        await loadSessions();
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Analiz Et";
+      }
+    };
+
+    async function sendInterviewMessage(text) {
+      if (!currentSessionId || !text.trim()) return;
+      appendMessage("user", text);
+      chatInput.value = "";
+      setChatEnabled(false);
+      try {
+        const res = await fetch(`/api/sessions/${currentSessionId}/interview`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.error || "Mülakat hatası.");
+
+        appendMessage("model", data.reply);
+        if (data.interviewScore !== null && data.interviewScore !== undefined) {
+          document.getElementById("interviewResultBox").hidden = false;
+          document.getElementById("interviewScore").textContent = `${data.interviewScore}/100`;
+          document.getElementById("interviewSummary").textContent = data.interviewSummary || "";
+          await loadSessions();
+        }
+      } finally {
+        setChatEnabled(true);
+      }
+    }
+
+    sendBtn.onclick = () => sendInterviewMessage(chatInput.value);
+    chatInput.onkeydown = e => { if (e.key === "Enter") sendInterviewMessage(chatInput.value); };
+    startBtn.onclick = () => sendInterviewMessage("Merhaba, mülakata hazırım. İlk soruyu sorabilirsin.");
+    finishBtn.onclick = () => sendInterviewMessage("Mülakatı bitir ve değerlendirmemi kaydet.");
+
+    loadSessions();
+  </script>
+</body>
+</html>
