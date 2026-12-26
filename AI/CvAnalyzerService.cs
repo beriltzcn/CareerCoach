@@ -16,8 +16,12 @@ public class CvAnalyzerService(Client client)
     public async Task<CvAnalysisResult> AnalyzeAsync(
         byte[] cvBytes,
         string cvMimeType,
-        string jobDescription)
+        string jobDescription,
+        string? language = "en")
     {
+        var isTurkish = string.Equals(language, "tr", StringComparison.OrdinalIgnoreCase);
+        var targetLanguage = isTurkish ? "Turkish" : "English";
+
         var schema = new Schema
         {
             Type = GeminiType.Object,
@@ -59,7 +63,7 @@ public class CvAnalyzerService(Client client)
         {
             SystemInstruction = new Content
             {
-                Parts = [new Part { Text = "You are an experienced technical recruiter and career coach. Objectively compare the candidate's CV against the provided job description and respond in English." }]
+                Parts = [new Part { Text = $"You are an experienced technical recruiter and career coach. Objectively compare the candidate's CV against the provided job description and write all JSON text fields in {targetLanguage}." }]
             },
             ResponseMimeType = "application/json",
             ResponseSchema = schema

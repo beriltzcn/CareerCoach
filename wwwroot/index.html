@@ -461,6 +461,29 @@
 
     [hidden] { display: none !important; }
 
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
     @media (max-width: 920px) {
       .app { grid-template-columns: 1fr; }
       .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
@@ -477,12 +500,15 @@
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-name"><span class="brand-dot"></span> CareerCoach</div>
-        <span class="pill-tag">Gemini AI</span>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button id="langEnBtn" class="lang-btn active" type="button">EN</button>
+          <button id="langTrBtn" class="lang-btn" type="button">TR</button>
+        </div>
       </div>
 
       <button id="newAnalysisBtn" class="btn btn-primary">+ New Analysis</button>
 
-      <div class="sidebar-title">Past Sessions</div>
+      <div id="pastSessionsTitle" class="sidebar-title">Past Sessions</div>
       <div id="sessionList" class="session-list">
         <div style="color: var(--muted); font-size: 13px;">Loading...</div>
       </div>
@@ -499,19 +525,19 @@
       <section id="newAnalysisView" class="upload-wrapper">
         <div class="card">
           <div class="upload-header">
-            <h1>Analyze Your CV &amp; Job Match</h1>
-            <p>Upload your resume (PDF or image) and paste the target job description. Gemini will score your fit and prepare a tailored mock interview.</p>
+            <h1 id="uploadTitle">Analyze Your CV &amp; Job Match</h1>
+            <p id="uploadSubtitle">Upload your resume (PDF or image) and paste the target job description. Gemini will score your fit and prepare a tailored mock interview.</p>
           </div>
 
           <div id="dropzone" class="dropzone">
             <input id="cvFileInput" type="file" accept=".pdf,image/png,image/jpeg,image/webp" hidden />
-            <div class="dropzone-title">Click to choose a CV file or drag &amp; drop</div>
-            <div class="dropzone-sub">Supported formats: PDF, PNG, JPEG, WEBP</div>
+            <div id="dropzoneTitle" class="dropzone-title">Click to choose a CV file or drag &amp; drop</div>
+            <div id="dropzoneSub" class="dropzone-sub">Supported formats: PDF, PNG, JPEG, WEBP</div>
             <div id="selectedFileBadge" class="file-selected" hidden></div>
           </div>
 
           <div style="margin-bottom: 16px;">
-            <label class="field-label" for="jobDescInput">Target Job Description</label>
+            <label id="jobDescLabel" class="field-label" for="jobDescInput">Target Job Description</label>
             <textarea id="jobDescInput" rows="7" placeholder="Paste the responsibilities, required skills, and role details here..."></textarea>
           </div>
 
@@ -543,7 +569,7 @@
                 <span id="matchScoreValue">0%</span>
               </div>
               <div>
-                <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px;">Overall Job Fit</div>
+                <div id="overallFitLabel" style="font-weight: 700; font-size: 16px; margin-bottom: 4px;">Overall Job Fit</div>
                 <div id="summaryText" style="color: #334155;"></div>
               </div>
             </div>
@@ -554,15 +580,15 @@
 
           <div class="grid-3">
             <div class="card list-card">
-              <h4><span class="dot dot-green"></span> Strengths</h4>
+              <h4><span class="dot dot-green"></span> <span id="strengthsHeading">Strengths</span></h4>
               <ul id="strengthsList" class="clean-list"></ul>
             </div>
             <div class="card list-card">
-              <h4><span class="dot dot-amber"></span> Missing Skills</h4>
+              <h4><span class="dot dot-amber"></span> <span id="missingHeading">Missing Skills</span></h4>
               <ul id="missingList" class="clean-list"></ul>
             </div>
             <div class="card list-card">
-              <h4><span class="dot dot-indigo"></span> Interview Focus Topics</h4>
+              <h4><span class="dot dot-indigo"></span> <span id="topicsHeading">Interview Focus Topics</span></h4>
               <ul id="topicsList" class="clean-list"></ul>
             </div>
           </div>
@@ -583,14 +609,14 @@
           <div class="card interview-card">
             <div class="interview-bar">
               <div style="display: flex; align-items: center; gap: 10px;">
-                <strong>Technical Interviewer</strong>
+                <strong id="interviewerTitle">Technical Interviewer</strong>
                 <span id="interviewStatusChip" class="score-chip chip-info">Ready</span>
               </div>
               <div style="display: flex; gap: 8px; align-items: center;">
                 <select id="strategySelect" style="padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 13px; background: var(--surface);">
-                  <option value="balanced">Balanced</option>
-                  <option value="gap-focused">Gap-Focused</option>
-                  <option value="deep-dive">Deep-Dive</option>
+                  <option id="optBalanced" value="balanced">Balanced</option>
+                  <option id="optGapFocused" value="gap-focused">Gap-Focused</option>
+                  <option id="optDeepDive" value="deep-dive">Deep-Dive</option>
                 </select>
                 <button id="startInterviewBtn" class="btn btn-outline btn-sm">Start Interview</button>
                 <button id="finishInterviewBtn" class="btn btn-success btn-sm">Finish &amp; Score</button>
@@ -613,6 +639,155 @@
     let currentSessionId = null;
     let selectedFile = null;
     let isBusy = false;
+    let currentLang = localStorage.getItem("careercoach_lang") || "en";
+
+    const i18n = {
+      en: {
+        newAnalysis: "+ New Analysis",
+        pastSessions: "Past Sessions",
+        dismiss: "Dismiss",
+        uploadTitle: "Analyze Your CV & Job Match",
+        uploadSubtitle: "Upload your resume (PDF or image) and paste the target job description. Gemini will score your fit and prepare a tailored mock interview.",
+        dropzoneTitle: "Click to choose a CV file or drag & drop",
+        dropzoneSub: "Supported formats: PDF, PNG, JPEG, WEBP",
+        jobDescLabel: "Target Job Description",
+        jobDescPlaceholder: "Paste the responsibilities, required skills, and role details here...",
+        analyzeBtn: "Analyze CV & Generate Report",
+        analyzingBtn: "Analyzing with Gemini...",
+        tabReport: "Analysis Report",
+        tabInterview: "Interview Room",
+        overallFit: "Overall Job Fit",
+        goInterview: "Go to Interview Room →",
+        strengths: "Strengths",
+        missingSkills: "Missing Skills",
+        focusTopics: "Interview Focus Topics",
+        showJob: "Show Job Description",
+        hideJob: "Hide Job Description",
+        interviewerTitle: "Technical Interviewer",
+        ready: "Ready",
+        inProgress: "In Progress",
+        scored: s => `Scored: ${s}/100`,
+        evalScoreTitle: s => `Interview Score: ${s}/100`,
+        optBalanced: "Balanced",
+        optGapFocused: "Gap-Focused",
+        optDeepDive: "Deep-Dive",
+        startInterview: "Start Interview",
+        finishInterview: "Finish & Score",
+        chatPlaceholder: "Type your answer and press Enter...",
+        thinkingPlaceholder: "AI Interviewer is thinking...",
+        sendBtn: "Send",
+        you: "You",
+        aiInterviewer: "AI Interviewer",
+        noSessions: "No sessions yet. Run your first CV analysis!",
+        noMessagesTitle: "No messages yet",
+        noMessagesBody: "Click Start Interview above or type a message below to begin your tailored mock interview.",
+        errMissingInputs: "Please select a CV file and paste a job description.",
+        errAnalyzeFailed: "Analysis failed.",
+        errConnect: m => `Could not connect to the server (${m}).`,
+        errInterviewFailed: "Interview request failed.",
+        errNetwork: m => `Network error while sending message (${m}).`,
+        startPrompt: "Hello, I'm ready for the interview. Please ask the first question.",
+        finishPrompt: "Please finish the interview and save my evaluation.",
+        intPrefix: "Int",
+        sessionMeta: (id, date) => `Session #${id} • Created ${date}`
+      },
+      tr: {
+        newAnalysis: "+ Yeni Analiz",
+        pastSessions: "Geçmiş Oturumlar",
+        dismiss: "Kapat",
+        uploadTitle: "CV ve İş İlanı Uyumunu Analiz Et",
+        uploadSubtitle: "Özgeçmişini (PDF veya görsel) yükle ve hedef iş ilanını yapıştır. Gemini uyumunu puanlasın ve sana özel deneme mülakatı hazırlasın.",
+        dropzoneTitle: "CV dosyanı seçmek için tıkla veya sürükleyip bırak",
+        dropzoneSub: "Desteklenen formatlar: PDF, PNG, JPEG, WEBP",
+        jobDescLabel: "Hedef İş İlanı",
+        jobDescPlaceholder: "Rol detaylarını, sorumlulukları ve aranan nitelikleri buraya yapıştırın...",
+        analyzeBtn: "CV'yi Analiz Et ve Rapor Oluştur",
+        analyzingBtn: "Gemini ile analiz ediliyor...",
+        tabReport: "Analiz Raporu",
+        tabInterview: "Mülakat Odası",
+        overallFit: "Genel İş Uyumu",
+        goInterview: "Mülakat Odasına Geç →",
+        strengths: "Güçlü Yönler",
+        missingSkills: "Eksik Beceriler",
+        focusTopics: "Mülakat Odak Konuları",
+        showJob: "İş İlanını Göster",
+        hideJob: "İş İlanını Gizle",
+        interviewerTitle: "Teknik Mülakatçı",
+        ready: "Hazır",
+        inProgress: "Devam Ediyor",
+        scored: s => `Puan: ${s}/100`,
+        evalScoreTitle: s => `Mülakat Puanı: ${s}/100`,
+        optBalanced: "Dengeli",
+        optGapFocused: "Eksik Odaklı",
+        optDeepDive: "Derinleşme",
+        startInterview: "Mülakatı Başlat",
+        finishInterview: "Bitir ve Puanla",
+        chatPlaceholder: "Cevabını yaz ve Enter'a bas...",
+        thinkingPlaceholder: "AI Mülakatçı düşünüyor...",
+        sendBtn: "Gönder",
+        you: "Sen",
+        aiInterviewer: "AI Mülakatçı",
+        noSessions: "Henüz oturum yok. İlk CV analizini başlat!",
+        noMessagesTitle: "Henüz mesaj yok",
+        noMessagesBody: "Sana özel deneme mülakatını başlatmak için yukarıdan Mülakatı Başlat'a tıkla veya aşağıya mesaj yaz.",
+        errMissingInputs: "Lütfen bir CV dosyası seç ve iş ilanı metnini yapıştır.",
+        errAnalyzeFailed: "Analiz başarısız oldu.",
+        errConnect: m => `Sunucuya bağlanılamadı (${m}).`,
+        errInterviewFailed: "Mülakat isteği başarısız oldu.",
+        errNetwork: m => `Mesaj gönderilirken ağ hatası oluştu (${m}).`,
+        startPrompt: "Merhaba, mülakata hazırım. Lütfen ilk soruyu sor.",
+        finishPrompt: "Lütfen mülakatı bitir ve değerlendirmemi kaydet.",
+        intPrefix: "Mül",
+        sessionMeta: (id, date) => `Oturum #${id} • ${date}`
+      }
+    };
+
+    function t(key) {
+      return i18n[currentLang]?.[key] ?? i18n.en[key];
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang === "tr" ? "tr" : "en";
+      localStorage.setItem("careercoach_lang", currentLang);
+      document.documentElement.lang = currentLang;
+
+      document.getElementById("langEnBtn").classList.toggle("active", currentLang === "en");
+      document.getElementById("langTrBtn").classList.toggle("active", currentLang === "tr");
+
+      document.getElementById("newAnalysisBtn").textContent = t("newAnalysis");
+      document.getElementById("pastSessionsTitle").textContent = t("pastSessions");
+      document.getElementById("closeErrorBtn").textContent = t("dismiss");
+      document.getElementById("uploadTitle").textContent = t("uploadTitle");
+      document.getElementById("uploadSubtitle").textContent = t("uploadSubtitle");
+      document.getElementById("dropzoneTitle").textContent = t("dropzoneTitle");
+      document.getElementById("dropzoneSub").textContent = t("dropzoneSub");
+      document.getElementById("jobDescLabel").textContent = t("jobDescLabel");
+      jobDescInput.placeholder = t("jobDescPlaceholder");
+      if (!analyzeBtn.disabled) analyzeBtn.textContent = t("analyzeBtn");
+
+      tabReportBtn.textContent = t("tabReport");
+      tabInterviewBtn.textContent = t("tabInterview");
+      document.getElementById("overallFitLabel").textContent = t("overallFit");
+      document.getElementById("goInterviewBtn").textContent = t("goInterview");
+      document.getElementById("strengthsHeading").textContent = t("strengths");
+      document.getElementById("missingHeading").textContent = t("missingSkills");
+      document.getElementById("topicsHeading").textContent = t("focusTopics");
+
+      const jobDrawer = document.getElementById("jobDrawer");
+      document.getElementById("toggleJobBtn").textContent = jobDrawer.hidden ? t("showJob") : t("hideJob");
+
+      document.getElementById("interviewerTitle").textContent = t("interviewerTitle");
+      document.getElementById("optBalanced").textContent = t("optBalanced");
+      document.getElementById("optGapFocused").textContent = t("optGapFocused");
+      document.getElementById("optDeepDive").textContent = t("optDeepDive");
+      startInterviewBtn.textContent = t("startInterview");
+      finishInterviewBtn.textContent = t("finishInterview");
+      sendBtn.textContent = t("sendBtn");
+      if (!isBusy) chatInput.placeholder = t("chatPlaceholder");
+
+      if (currentSessionId) openSession(currentSessionId);
+      else loadSessions();
+    }
 
     const newAnalysisView = document.getElementById("newAnalysisView");
     const workspaceView = document.getElementById("workspaceView");
@@ -709,9 +884,9 @@
       const evalBanner = document.getElementById("evalBanner");
       if (score !== null && score !== undefined) {
         evalBanner.hidden = false;
-        document.getElementById("evalScoreTitle").textContent = `Interview Score: ${score}/100`;
+        document.getElementById("evalScoreTitle").textContent = t("evalScoreTitle")(score);
         document.getElementById("evalSummaryText").textContent = summary || "";
-        interviewStatusChip.textContent = `Scored: ${score}/100`;
+        interviewStatusChip.textContent = t("scored")(score);
         interviewStatusChip.className = `score-chip ${scoreChipClass(score)}`;
       } else {
         evalBanner.hidden = true;
@@ -723,7 +898,12 @@
       if (!messages || messages.length === 0) {
         const empty = document.createElement("div");
         empty.className = "chat-empty";
-        empty.innerHTML = "<h4>No messages yet</h4><p>Click <strong>Start Interview</strong> above or type a message below to begin your tailored mock interview.</p>";
+        const h4 = document.createElement("h4");
+        h4.textContent = t("noMessagesTitle");
+        const p = document.createElement("p");
+        p.textContent = t("noMessagesBody");
+        empty.appendChild(h4);
+        empty.appendChild(p);
         chatScroll.appendChild(empty);
         return;
       }
@@ -739,7 +919,7 @@
 
       const sender = document.createElement("div");
       sender.className = "msg-sender";
-      sender.textContent = role === "user" ? "You" : "AI Interviewer";
+      sender.textContent = role === "user" ? t("you") : t("aiInterviewer");
 
       const bubble = document.createElement("div");
       bubble.className = "msg-bubble";
@@ -759,7 +939,7 @@
       finishInterviewBtn.disabled = busy;
       strategySelect.disabled = busy;
       if (placeholderText) chatInput.placeholder = placeholderText;
-      else chatInput.placeholder = "Type your answer and press Enter...";
+      else chatInput.placeholder = t("chatPlaceholder");
     }
 
     function renderSessionSelection() {
@@ -789,7 +969,7 @@
       if (items.length === 0) {
         const empty = document.createElement("div");
         empty.style.cssText = "color: var(--muted); font-size: 13px; padding: 4px;";
-        empty.textContent = "No sessions yet. Run your first CV analysis!";
+        empty.textContent = t("noSessions");
         sessionList.appendChild(empty);
         return;
       }
@@ -820,7 +1000,7 @@
         if (s.interviewScore !== null && s.interviewScore !== undefined) {
           const intChip = document.createElement("span");
           intChip.className = "score-chip chip-info";
-          intChip.textContent = `Int: ${s.interviewScore}`;
+          intChip.textContent = `${t("intPrefix")}: ${s.interviewScore}`;
           chips.appendChild(intChip);
         }
 
@@ -848,7 +1028,7 @@
       renderSessionSelection();
 
       document.getElementById("wsFileName").textContent = data.candidateCvFileName;
-      document.getElementById("wsMeta").textContent = `Session #${data.id} • Created ${new Date(data.createdAt).toLocaleString()}`;
+      document.getElementById("wsMeta").textContent = t("sessionMeta")(data.id, new Date(data.createdAt).toLocaleString());
 
       const score = data.analysis.matchScore;
       document.getElementById("scoreRing").style.setProperty("--pct", score);
@@ -862,13 +1042,13 @@
       const jobDrawer = document.getElementById("jobDrawer");
       jobDrawer.textContent = data.jobDescription;
       jobDrawer.hidden = true;
-      document.getElementById("toggleJobBtn").textContent = "Show Job Description";
+      document.getElementById("toggleJobBtn").textContent = t("showJob");
 
       if (data.interviewScore !== null && data.interviewScore !== undefined) {
         renderInterviewEvaluation(data.interviewScore, data.interviewSummary);
       } else {
         renderInterviewEvaluation(null, null);
-        interviewStatusChip.textContent = (data.messages && data.messages.length > 0) ? "In Progress" : "Ready";
+        interviewStatusChip.textContent = (data.messages && data.messages.length > 0) ? t("inProgress") : t("ready");
         interviewStatusChip.className = "score-chip chip-info";
       }
 
@@ -880,26 +1060,27 @@
     toggleJobBtn.onclick = () => {
       const drawer = document.getElementById("jobDrawer");
       drawer.hidden = !drawer.hidden;
-      toggleJobBtn.textContent = drawer.hidden ? "Show Job Description" : "Hide Job Description";
+      toggleJobBtn.textContent = drawer.hidden ? t("showJob") : t("hideJob");
     };
 
     analyzeBtn.onclick = async () => {
       clearError();
       const jobDesc = jobDescInput.value.trim();
       if (!selectedFile || !jobDesc) {
-        return showError("Please select a CV file and paste a job description.");
+        return showError(t("errMissingInputs"));
       }
 
       const form = new FormData();
       form.append("cvFile", selectedFile);
       form.append("jobDescription", jobDesc);
+      form.append("language", currentLang);
 
       analyzeBtn.disabled = true;
-      analyzeBtn.textContent = "Analyzing with Gemini...";
+      analyzeBtn.textContent = t("analyzingBtn");
       try {
         const res = await fetch("/api/analyze", { method: "POST", body: form });
         const data = await parseJsonSafe(res);
-        if (!res.ok) return showError(data.error || "Analysis failed.");
+        if (!res.ok) return showError(data.error || t("errAnalyzeFailed"));
 
         setSelectedFile(null);
         cvFileInput.value = "";
@@ -907,10 +1088,10 @@
         await loadSessions();
         await openSession(data.sessionId);
       } catch (err) {
-        showError(`Could not connect to the server (${err.message}).`);
+        showError(t("errConnect")(err.message));
       } finally {
         analyzeBtn.disabled = false;
-        analyzeBtn.textContent = "Analyze CV & Generate Report";
+        analyzeBtn.textContent = t("analyzeBtn");
       }
     };
 
@@ -919,38 +1100,40 @@
       clearError();
       appendMessage("user", text);
       chatInput.value = "";
-      setChatBusy(true, "AI Interviewer is thinking...");
+      setChatBusy(true, t("thinkingPlaceholder"));
 
       try {
         const res = await fetch(`/api/sessions/${currentSessionId}/interview`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text, strategy: strategySelect.value })
+          body: JSON.stringify({ message: text, strategy: strategySelect.value, language: currentLang })
         });
         const data = await parseJsonSafe(res);
-        if (!res.ok) return showError(data.error || "Interview request failed.");
+        if (!res.ok) return showError(data.error || t("errInterviewFailed"));
 
         appendMessage("model", data.reply);
         if (data.interviewScore !== null && data.interviewScore !== undefined) {
           renderInterviewEvaluation(data.interviewScore, data.interviewSummary);
           await loadSessions();
         } else {
-          interviewStatusChip.textContent = "In Progress";
+          interviewStatusChip.textContent = t("inProgress");
         }
       } catch (err) {
-        showError(`Network error while sending message (${err.message}).`);
+        showError(t("errNetwork")(err.message));
       } finally {
         setChatBusy(false);
         chatInput.focus();
       }
     }
 
+    document.getElementById("langEnBtn").onclick = () => applyLanguage("en");
+    document.getElementById("langTrBtn").onclick = () => applyLanguage("tr");
     sendBtn.onclick = () => sendInterviewMessage(chatInput.value);
     chatInput.onkeydown = e => { if (e.key === "Enter") sendInterviewMessage(chatInput.value); };
-    startInterviewBtn.onclick = () => sendInterviewMessage("Hello, I'm ready for the interview. Please ask the first question.");
-    finishInterviewBtn.onclick = () => sendInterviewMessage("Please finish the interview and save my evaluation.");
+    startInterviewBtn.onclick = () => sendInterviewMessage(t("startPrompt"));
+    finishInterviewBtn.onclick = () => sendInterviewMessage(t("finishPrompt"));
 
-    loadSessions();
+    applyLanguage(currentLang);
   </script>
 </body>
 </html>

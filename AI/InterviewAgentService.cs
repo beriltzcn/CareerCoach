@@ -10,7 +10,11 @@ namespace CareerCoach.Web.AI;
 
 public class InterviewAgentService(Client client, AppDbContext db)
 {
-    public async Task<InterviewResponse?> ChatAsync(int sessionId, string userMessage, string? strategy = "balanced")
+    public async Task<InterviewResponse?> ChatAsync(
+        int sessionId,
+        string userMessage,
+        string? strategy = "balanced",
+        string? language = "en")
     {
         var session = await db.Sessions
             .Include(s => s.Messages.OrderBy(m => m.CreatedAt))
@@ -28,8 +32,11 @@ public class InterviewAgentService(Client client, AppDbContext db)
             _ => "Start with 1-2 questions from Topics to focus on, then probe Missing skills in a balanced way."
         };
 
+        var isTurkish = string.Equals(language, "tr", StringComparison.OrdinalIgnoreCase);
+        var targetLanguage = isTurkish ? "Turkish" : "English";
+
         var systemPrompt = $"""
-            You are a technical hiring interviewer conducting an interview in English.
+            You are a technical hiring interviewer conducting an interview in {targetLanguage}.
             Candidate CV match score: {session.MatchScore}/100.
             Strengths: {string.Join(", ", analysis?.Strengths ?? [])}.
             Missing skills: {string.Join(", ", analysis?.MissingSkills ?? [])}.
@@ -38,9 +45,10 @@ public class InterviewAgentService(Client client, AppDbContext db)
             Interview strategy: {strategyRule}
 
             Rules:
+            - Conduct the entire interview and feedback strictly in {targetLanguage}.
             - Ask one clear interview question per turn and give brief feedback on the candidate's previous answer.
             - Follow the Interview strategy above when choosing the next question.
-            - When the candidate asks to finish the interview or after 4-5 meaningful questions are completed, call the `save_interview_result` function to store a 0-100 score and a short summary.
+            - When the candidate asks to finish the interview or after 4-5 meaningful questions are completed, call the `save_interview_result` function to store a 0-100 score and a short summary in {targetLanguage}.
             """;
 
         var saveResultTool = new Tool
@@ -57,7 +65,7 @@ public class InterviewAgentService(Client client, AppDbContext db)
                         Properties = new Dictionary<string, Schema>
                         {
                             ["score"] = new Schema { Type = GeminiType.Integer, Description = "Interview score between 0 and 100" },
-                            ["summary"] = new Schema { Type = GeminiType.String, Description = "Short English summary of the candidate's performance" }
+                            ["summary"] = new Schema { Type = GeminiType.String, Description = $"Short {targetLanguage} summary of the candidate's performance" }
                         },
                         Required = ["score", "summary"]
                     }

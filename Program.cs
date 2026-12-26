@@ -54,6 +54,7 @@ app.MapGet("/api/test-ai", async (Client client, ILogger<Program> logger) =>
 app.MapPost("/api/analyze", async (
     IFormFile cvFile,
     [FromForm] string jobDescription,
+    [FromForm] string? language,
     CvAnalyzerService analyzer,
     AppDbContext db,
     ILogger<Program> logger) =>
@@ -74,7 +75,7 @@ app.MapPost("/api/analyze", async (
         await cvFile.CopyToAsync(ms);
         var cvBytes = ms.ToArray();
 
-        var result = await analyzer.AnalyzeAsync(cvBytes, cvFile.ContentType, jobDescription);
+        var result = await analyzer.AnalyzeAsync(cvBytes, cvFile.ContentType, jobDescription, language);
 
         var session = new AnalysisSession
         {
@@ -149,7 +150,7 @@ app.MapPost("/api/sessions/{id:int}/interview", async (
 
     try
     {
-        var result = await agent.ChatAsync(id, request.Message, request.Strategy);
+        var result = await agent.ChatAsync(id, request.Message, request.Strategy, request.Language);
         return result is null
             ? Results.NotFound(new { error = "Session not found." })
             : Results.Ok(result);
