@@ -471,6 +471,21 @@
       color: var(--text);
       border-bottom-left-radius: 4px;
     }
+    .msg-bubble code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+    .msg-row.model .msg-bubble code {
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #e2e8f0;
+    }
+    .msg-row.user .msg-bubble code {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
 
     .chat-composer {
       padding: 14px 18px;
@@ -574,6 +589,20 @@
       .grid-3 { grid-template-columns: 1fr; }
       .hero-score { flex-direction: column; align-items: flex-start; }
       .main { padding: 20px 16px; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .app { display: block; }
+      .sidebar, .tabs, #goInterviewBtn, .report-actions, .chat-composer, .interview-bar button, .modal-backdrop, .alert {
+        display: none !important;
+      }
+      .main { max-width: 100%; padding: 0; }
+      #reportTab, #interviewTab { display: block !important; }
+      #interviewTab[hidden] { display: block !important; margin-top: 16px; }
+      .interview-card { height: auto; min-height: 0; border: 1px solid #cbd5e1; }
+      .chat-scroll { overflow: visible; max-height: none; }
+      .card { box-shadow: none; break-inside: avoid; }
     }
   </style>
 </head>
@@ -681,10 +710,12 @@
             <div id="evalSummaryText" style="font-size: 14px; color: #1e293b;"></div>
           </div>
 
-          <div style="margin-top: 14px;">
+          <div class="report-actions" style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
             <button id="toggleJobBtn" class="btn btn-outline btn-sm">Show Job Description</button>
-            <div id="jobDrawer" class="job-drawer" hidden></div>
+            <button id="exportMdBtn" class="btn btn-outline btn-sm">Export Markdown (.md)</button>
+            <button id="printPdfBtn" class="btn btn-outline btn-sm">Print / Save PDF</button>
           </div>
+          <div id="jobDrawer" class="job-drawer" hidden></div>
         </div>
 
         <!-- Tab 2: Interview Room -->
@@ -741,6 +772,7 @@
 
   <script>
     let currentSessionId = null;
+    let currentSessionData = null;
     let selectedFile = null;
     let isBusy = false;
     let currentLang = localStorage.getItem("careercoach_lang") || "en";
@@ -800,6 +832,10 @@
         deleteBtn: "Delete",
         deletingBtn: "Deleting...",
         errDeleteFailed: "Failed to delete session.",
+        exportMd: "Export Markdown (.md)",
+        printPdf: "Print / Save PDF",
+        mdTranscript: "Interview Transcript",
+        mdJobDesc: "Target Job Description",
         sessionMeta: (id, date) => `Session #${id} • Created ${date}`
       },
       tr: {
@@ -856,6 +892,10 @@
         deleteBtn: "Sil",
         deletingBtn: "Siliniyor...",
         errDeleteFailed: "Oturum silinemedi.",
+        exportMd: "Markdown İndir (.md)",
+        printPdf: "Yazdır / PDF Kaydet",
+        mdTranscript: "Mülakat Geçmişi",
+        mdJobDesc: "Hedef İş İlanı",
         sessionMeta: (id, date) => `Oturum #${id} • ${date}`
       }
     };
@@ -893,6 +933,8 @@
 
       const jobDrawer = document.getElementById("jobDrawer");
       document.getElementById("toggleJobBtn").textContent = jobDrawer.hidden ? t("showJob") : t("hideJob");
+      document.getElementById("exportMdBtn").textContent = t("exportMd");
+      document.getElementById("printPdfBtn").textContent = t("printPdf");
 
       document.getElementById("interviewerTitle").textContent = t("interviewerTitle");
       document.getElementById("optBalanced").textContent = t("optBalanced");
@@ -1028,6 +1070,30 @@
       messages.forEach(m => appendMessage(m.role, m.content));
     }
 
+    function renderFormattedText(container, text) {
+      const tokenRegex = /(\*\*[^*\n]+\*\*|`[^`\n]+`)/g;
+      let lastIndex = 0;
+      for (const match of (text || "").matchAll(tokenRegex)) {
+        if (match.index > lastIndex) {
+          container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+        }
+        const token = match[0];
+        if (token.startsWith("**")) {
+          const strong = document.createElement("strong");
+          strong.textContent = token.slice(2, -2);
+          container.appendChild(strong);
+        } else {
+          const code = document.createElement("code");
+          code.textContent = token.slice(1, -1);
+          container.appendChild(code);
+        }
+        lastIndex = match.index + token.length;
+      }
+      if (lastIndex < (text || "").length) {
+        container.appendChild(document.createTextNode(text.slice(lastIndex)));
+      }
+    }
+
     function appendMessage(role, text) {
       const empty = chatScroll.querySelector(".chat-empty");
       if (empty) empty.remove();
@@ -1041,7 +1107,7 @@
 
       const bubble = document.createElement("div");
       bubble.className = "msg-bubble";
-      bubble.textContent = text;
+      renderFormattedText(bubble, text);
 
       row.appendChild(sender);
       row.appendChild(bubble);
@@ -1217,6 +1283,7 @@
       if (!res.ok) return showError(data.error || "Failed to load session.");
 
       currentSessionId = data.id;
+      currentSessionData = data;
       newAnalysisView.hidden = true;
       workspaceView.hidden = false;
       switchTab("report");
@@ -1250,6 +1317,57 @@
       renderChatMessages(data.messages);
       setChatBusy(false);
     }
+
+    document.getElementById("exportMdBtn").onclick = () => {
+      if (!currentSessionData) return;
+      const d = currentSessionData;
+      const a = d.analysis || {};
+      const lines = [
+        `# CareerCoach Report — ${d.candidateCvFileName}`,
+        "",
+        `- **${t("overallFit")}:** ${a.matchScore ?? d.matchScore}/100`,
+        `- **Date:** ${new Date(d.createdAt).toLocaleString()}`,
+        "",
+        a.summary || "",
+        "",
+        `## ${t("strengths")}`,
+        ...(a.strengths || []).map(x => `- ${x}`),
+        "",
+        `## ${t("missingSkills")}`,
+        ...(a.missingSkills || []).map(x => `- ${x}`),
+        "",
+        `## ${t("focusTopics")}`,
+        ...(a.interviewFocusTopics || []).map(x => `- ${x}`),
+        "",
+        `## ${t("mdJobDesc")}`,
+        d.jobDescription || ""
+      ];
+
+      if (d.interviewScore !== null && d.interviewScore !== undefined) {
+        lines.push("", `## ${t("evalScoreTitle")(d.interviewScore)}`, d.interviewSummary || "");
+      }
+
+      if (d.messages && d.messages.length > 0) {
+        lines.push("", `## ${t("mdTranscript")}`);
+        d.messages.forEach(m => {
+          const who = m.role === "user" ? t("you") : t("aiInterviewer");
+          lines.push("", `**${who}:**`, m.content);
+        });
+      }
+
+      const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `careercoach-session-${d.id}.md`;
+      link.click();
+      URL.revokeObjectURL(url);
+    };
+
+    document.getElementById("printPdfBtn").onclick = () => {
+      if (!currentSessionData) return;
+      window.print();
+    };
 
     const toggleJobBtn = document.getElementById("toggleJobBtn");
     toggleJobBtn.onclick = () => {
@@ -1307,7 +1425,15 @@
         if (!res.ok) return showError(data.error || t("errInterviewFailed"));
 
         appendMessage("model", data.reply);
+        if (currentSessionData) {
+          currentSessionData.messages = currentSessionData.messages || [];
+          currentSessionData.messages.push({ role: "user", content: text }, { role: "model", content: data.reply });
+        }
         if (data.interviewScore !== null && data.interviewScore !== undefined) {
+          if (currentSessionData) {
+            currentSessionData.interviewScore = data.interviewScore;
+            currentSessionData.interviewSummary = data.interviewSummary;
+          }
           renderInterviewEvaluation(data.interviewScore, data.interviewSummary);
           await loadSessions();
         } else {
