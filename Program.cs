@@ -149,7 +149,7 @@ app.MapPost("/api/sessions/{id:int}/interview", async (
 
     try
     {
-        var result = await agent.ChatAsync(id, request.Message);
+        var result = await agent.ChatAsync(id, request.Message, request.Strategy);
         return result is null
             ? Results.NotFound(new { error = "Session not found." })
             : Results.Ok(result);

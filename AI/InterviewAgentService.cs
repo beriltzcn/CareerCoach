@@ -10,7 +10,7 @@ namespace CareerCoach.Web.AI;
 
 public class InterviewAgentService(Client client, AppDbContext db)
 {
-    public async Task<InterviewResponse?> ChatAsync(int sessionId, string userMessage)
+    public async Task<InterviewResponse?> ChatAsync(int sessionId, string userMessage, string? strategy = "balanced")
     {
         var session = await db.Sessions
             .Include(s => s.Messages.OrderBy(m => m.CreatedAt))
@@ -21,15 +21,25 @@ public class InterviewAgentService(Client client, AppDbContext db)
 
         var analysis = JsonSerializer.Deserialize<CvAnalysisResult>(session.AnalysisJson);
 
+        var strategyRule = (strategy ?? "balanced").ToLowerInvariant() switch
+        {
+            "gap-focused" => "Prioritize Missing skills heavily. Challenge the candidate on their skill gaps before asking general questions.",
+            "deep-dive" => "Focus on the candidate's Strengths and ask senior-level architecture, trade-off, and debugging questions.",
+            _ => "Start with 1-2 questions from Topics to focus on, then probe Missing skills in a balanced way."
+        };
+
         var systemPrompt = $"""
             You are a technical hiring interviewer conducting an interview in English.
             Candidate CV match score: {session.MatchScore}/100.
+            Strengths: {string.Join(", ", analysis?.Strengths ?? [])}.
             Missing skills: {string.Join(", ", analysis?.MissingSkills ?? [])}.
             Topics to focus on: {string.Join(", ", analysis?.InterviewFocusTopics ?? [])}.
             Job description summary: {session.JobDescription}
+            Interview strategy: {strategyRule}
 
             Rules:
             - Ask one clear interview question per turn and give brief feedback on the candidate's previous answer.
+            - Follow the Interview strategy above when choosing the next question.
             - When the candidate asks to finish the interview or after 4-5 meaningful questions are completed, call the `save_interview_result` function to store a 0-100 score and a short summary.
             """;
 

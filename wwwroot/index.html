@@ -586,7 +586,12 @@
                 <strong>Technical Interviewer</strong>
                 <span id="interviewStatusChip" class="score-chip chip-info">Ready</span>
               </div>
-              <div style="display: flex; gap: 8px;">
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <select id="strategySelect" style="padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 13px; background: var(--surface);">
+                  <option value="balanced">Balanced</option>
+                  <option value="gap-focused">Gap-Focused</option>
+                  <option value="deep-dive">Deep-Dive</option>
+                </select>
                 <button id="startInterviewBtn" class="btn btn-outline btn-sm">Start Interview</button>
                 <button id="finishInterviewBtn" class="btn btn-success btn-sm">Finish &amp; Score</button>
               </div>
@@ -631,6 +636,7 @@
     const startInterviewBtn = document.getElementById("startInterviewBtn");
     const finishInterviewBtn = document.getElementById("finishInterviewBtn");
     const interviewStatusChip = document.getElementById("interviewStatusChip");
+    const strategySelect = document.getElementById("strategySelect");
 
     function showError(msg) {
       errorText.textContent = msg;
@@ -751,6 +757,7 @@
       sendBtn.disabled = busy;
       startInterviewBtn.disabled = busy;
       finishInterviewBtn.disabled = busy;
+      strategySelect.disabled = busy;
       if (placeholderText) chatInput.placeholder = placeholderText;
       else chatInput.placeholder = "Type your answer and press Enter...";
     }
@@ -918,7 +925,7 @@
         const res = await fetch(`/api/sessions/${currentSessionId}/interview`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: text })
+          body: JSON.stringify({ message: text, strategy: strategySelect.value })
         });
         const data = await parseJsonSafe(res);
         if (!res.ok) return showError(data.error || "Interview request failed.");
