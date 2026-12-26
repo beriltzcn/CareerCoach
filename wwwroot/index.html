@@ -115,7 +115,32 @@
       flex-direction: column;
       gap: 8px;
       overflow-y: auto;
-      max-height: calc(100vh - 170px);
+      max-height: calc(100vh - 220px);
+    }
+    .session-search {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .session-search input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+    .session-search input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+    }
+    .session-search-btn {
+      padding: 7px 10px;
+      border-radius: 8px;
+      flex-shrink: 0;
     }
 
     .session-item {
@@ -621,6 +646,15 @@
       <button id="newAnalysisBtn" class="btn btn-primary">+ New Analysis</button>
 
       <div id="pastSessionsTitle" class="sidebar-title">Past Sessions</div>
+      <div class="session-search">
+        <input id="sessionSearchInput" type="search" placeholder="Search CV or role..." />
+        <button id="sessionSearchBtn" type="button" class="btn btn-outline btn-sm session-search-btn" title="Search" aria-label="Search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+      </div>
       <div id="sessionList" class="session-list">
         <div style="color: var(--muted); font-size: 13px;">Loading...</div>
       </div>
@@ -815,6 +849,9 @@
         you: "You",
         aiInterviewer: "AI Interviewer",
         noSessions: "No sessions yet. Run your first CV analysis!",
+        noSearchMatches: "No matching sessions found.",
+        searchPlaceholder: "Search CV or role...",
+        searchTitle: "Search",
         noMessagesTitle: "No messages yet",
         noMessagesBody: "Click Start Interview above or type a message below to begin your tailored mock interview.",
         errMissingInputs: "Please select a CV file and paste a job description.",
@@ -875,6 +912,9 @@
         you: "Sen",
         aiInterviewer: "AI Mülakatçı",
         noSessions: "Henüz oturum yok. İlk CV analizini başlat!",
+        noSearchMatches: "Aramanla eşleşen oturum bulunamadı.",
+        searchPlaceholder: "CV veya ilan ara...",
+        searchTitle: "Ara",
         noMessagesTitle: "Henüz mesaj yok",
         noMessagesBody: "Sana özel deneme mülakatını başlatmak için yukarıdan Mülakatı Başlat'a tıkla veya aşağıya mesaj yaz.",
         errMissingInputs: "Lütfen bir CV dosyası seç ve iş ilanı metnini yapıştır.",
@@ -914,6 +954,9 @@
 
       document.getElementById("newAnalysisBtn").textContent = t("newAnalysis");
       document.getElementById("pastSessionsTitle").textContent = t("pastSessions");
+      sessionSearchInput.placeholder = t("searchPlaceholder");
+      sessionSearchBtn.title = t("searchTitle");
+      sessionSearchBtn.setAttribute("aria-label", t("searchTitle"));
       document.getElementById("closeErrorBtn").textContent = t("dismiss");
       document.getElementById("uploadTitle").textContent = t("uploadTitle");
       document.getElementById("uploadSubtitle").textContent = t("uploadSubtitle");
@@ -959,6 +1002,8 @@
     const errorBanner = document.getElementById("errorBanner");
     const errorText = document.getElementById("errorText");
     const sessionList = document.getElementById("sessionList");
+    const sessionSearchInput = document.getElementById("sessionSearchInput");
+    const sessionSearchBtn = document.getElementById("sessionSearchBtn");
     const dropzone = document.getElementById("dropzone");
     const cvFileInput = document.getElementById("cvFileInput");
     const selectedFileBadge = document.getElementById("selectedFileBadge");
@@ -1142,7 +1187,9 @@
     }
 
     async function loadSessions() {
-      const res = await fetch("/api/sessions");
+      const q = sessionSearchInput.value.trim();
+      const url = q ? `/api/sessions?q=${encodeURIComponent(q)}` : "/api/sessions";
+      const res = await fetch(url);
       const items = await parseJsonSafe(res);
       if (!res.ok || !Array.isArray(items)) {
         showError(items.error || "Failed to load sessions.");
@@ -1153,7 +1200,7 @@
       if (items.length === 0) {
         const empty = document.createElement("div");
         empty.style.cssText = "color: var(--muted); font-size: 13px; padding: 4px;";
-        empty.textContent = t("noSessions");
+        empty.textContent = q ? t("noSearchMatches") : t("noSessions");
         sessionList.appendChild(empty);
         return;
       }
@@ -1449,6 +1496,9 @@
 
     document.getElementById("langEnBtn").onclick = () => applyLanguage("en");
     document.getElementById("langTrBtn").onclick = () => applyLanguage("tr");
+    sessionSearchBtn.onclick = () => loadSessions();
+    sessionSearchInput.onkeydown = e => { if (e.key === "Enter") loadSessions(); };
+    sessionSearchInput.oninput = () => { if (!sessionSearchInput.value.trim()) loadSessions(); };
     sendBtn.onclick = () => sendInterviewMessage(chatInput.value);
     chatInput.onkeydown = e => { if (e.key === "Enter") sendInterviewMessage(chatInput.value); };
     startInterviewBtn.onclick = () => sendInterviewMessage(t("startPrompt"));

@@ -97,9 +97,19 @@ app.MapPost("/api/analyze", async (
     }
 }).DisableAntiforgery();
 
-app.MapGet("/api/sessions", async (AppDbContext db) =>
+app.MapGet("/api/sessions", async (string? q, AppDbContext db) =>
 {
-    var sessions = await db.Sessions
+    var query = db.Sessions.AsNoTracking().AsQueryable();
+
+    if (!string.IsNullOrWhiteSpace(q))
+    {
+        var term = q.Trim().ToLower();
+        query = query.Where(s =>
+            s.CandidateCvFileName.ToLower().Contains(term) ||
+            s.JobDescription.ToLower().Contains(term));
+    }
+
+    var sessions = await query
         .OrderByDescending(s => s.CreatedAt)
         .Select(s => new
         {
