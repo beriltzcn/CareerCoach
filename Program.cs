@@ -139,6 +139,21 @@ app.MapGet("/api/sessions/{id:int}", async (int id, AppDbContext db) =>
     });
 });
 
+app.MapDelete("/api/sessions/{id:int}", async (int id, AppDbContext db) =>
+{
+    var session = await db.Sessions
+        .Include(s => s.Messages)
+        .FirstOrDefaultAsync(s => s.Id == id);
+
+    if (session is null)
+        return Results.NotFound(new { error = "Session not found." });
+
+    db.Sessions.Remove(session);
+    await db.SaveChangesAsync();
+
+    return Results.NoContent();
+});
+
 app.MapPost("/api/sessions/{id:int}/interview", async (
     int id,
     InterviewRequest request,
